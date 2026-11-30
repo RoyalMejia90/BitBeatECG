@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,7 @@ fun MonitorScreen(vm: EcgViewModel = viewModel()) {
     val stats by vm.stats.collectAsState()
     val lead by vm.lead.collectAsState()
     val heartRate by vm.heartRate.collectAsState()
+    val analysis by vm.analysis.collectAsState()
     val receiving = conn == ConnectionState.CONNECTED
 
     Column(
@@ -68,6 +71,7 @@ fun MonitorScreen(vm: EcgViewModel = viewModel()) {
             .background(BitBeat.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -92,16 +96,16 @@ fun MonitorScreen(vm: EcgViewModel = viewModel()) {
 
         HeartRateCard(if (receiving) heartRate else HeartRateInfo(HeartRateStatus.NO_SIGNAL))
 
+        RhythmCard(if (receiving) analysis else AnalysisState(AnalysisStatus.NO_SIGNAL))
+
         Text(
             "${stats.rateHz} samples/s · gaps ${stats.gaps} · invalid ${stats.invalid}",
             color = BitBeat.SecondaryText,
             fontSize = 12.sp
         )
 
-        Spacer(Modifier.weight(1f))
-
         Text(
-            "Educational result only. This is not a medical diagnosis.",
+            BitBeatAnalyzer.DISCLAIMER,
             color = BitBeat.SecondaryText,
             fontSize = 12.sp
         )
@@ -125,10 +129,13 @@ private fun HeartRateCard(info: HeartRateInfo) {
             info.category?.let { CategoryChip(it) }
         }
         val detail = when (info.status) {
-            HeartRateStatus.VALID -> "RR ${info.rrMs} ms · median of the last 5 beats"
+            HeartRateStatus.VALID -> "RR ${info.rrMs} ms · mean of the last 6 beats"
             HeartRateStatus.DETECTING -> "Detecting heartbeats…"
             HeartRateStatus.LEAD_OFF -> "Paused: an electrode is disconnected"
             HeartRateStatus.NO_SIGNAL -> "No data from the ESP32"
+            HeartRateStatus.NO_BEATS -> "No heartbeats detected: the signal is flat"
+            HeartRateStatus.SETTLING -> "Electrodes reconnected. Waiting 5 s for a stable signal…"
+            HeartRateStatus.CHAOTIC -> "No reliable rate: chaotic signal"
         }
         Text(detail, color = BitBeat.SecondaryText, fontSize = 13.sp)
         Spacer(Modifier.height(4.dp))

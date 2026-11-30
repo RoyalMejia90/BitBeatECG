@@ -1,9 +1,14 @@
 package com.bitbeat.ecg.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.bitbeat.ecg.R
 
 /** BitBeat ECG palette "B2 · Clinical blue". */
 object BitBeat {
@@ -37,6 +42,34 @@ private val BitBeatColors = lightColorScheme(
     onError = Color.White
 )
 
+/** Space Grotesk (SIL Open Font License), the font of the BitBeat logotype. */
+val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk_regular, FontWeight.Normal),
+    Font(R.font.space_grotesk_medium, FontWeight.Medium),
+    Font(R.font.space_grotesk_bold, FontWeight.Bold)
+)
+
+/** Material 3 text styles with Space Grotesk in every style. */
+private val BitBeatTypography = Typography().let { t ->
+    Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = SpaceGrotesk),
+        displayMedium = t.displayMedium.copy(fontFamily = SpaceGrotesk),
+        displaySmall = t.displaySmall.copy(fontFamily = SpaceGrotesk),
+        headlineLarge = t.headlineLarge.copy(fontFamily = SpaceGrotesk),
+        headlineMedium = t.headlineMedium.copy(fontFamily = SpaceGrotesk),
+        headlineSmall = t.headlineSmall.copy(fontFamily = SpaceGrotesk),
+        titleLarge = t.titleLarge.copy(fontFamily = SpaceGrotesk),
+        titleMedium = t.titleMedium.copy(fontFamily = SpaceGrotesk),
+        titleSmall = t.titleSmall.copy(fontFamily = SpaceGrotesk),
+        bodyLarge = t.bodyLarge.copy(fontFamily = SpaceGrotesk),
+        bodyMedium = t.bodyMedium.copy(fontFamily = SpaceGrotesk),
+        bodySmall = t.bodySmall.copy(fontFamily = SpaceGrotesk),
+        labelLarge = t.labelLarge.copy(fontFamily = SpaceGrotesk),
+        labelMedium = t.labelMedium.copy(fontFamily = SpaceGrotesk),
+        labelSmall = t.labelSmall.copy(fontFamily = SpaceGrotesk)
+    )
+}
+
 /**
  * Always light mode and no Android 12+ "dynamic colors",
  * so the app looks the same on every phone.
@@ -45,7 +78,7 @@ private val BitBeatColors = lightColorScheme(
 fun BitBeatECGTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = BitBeatColors,
-        typography = Typography,
+        typography = BitBeatTypography,
         content = content
     )
 }

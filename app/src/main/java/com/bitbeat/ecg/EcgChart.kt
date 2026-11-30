@@ -22,7 +22,7 @@ import com.bitbeat.ecg.ui.theme.BitBeat
  * - Vertical grid for TIME only (0.2 s and 1 s): time is calibrated.
  * - No amplitude grid in mV: the signal is in uncalibrated ADC counts.
  * - Parts with a disconnected electrode are drawn in the alert colour.
- * - Detected R peaks are marked with a light blue dot.
+ * - Detected beats are marked with a light blue dot (above a positive peak, below a negative one).
  */
 @Composable
 fun EcgChart(buffer: EcgDisplayBuffer, modifier: Modifier = Modifier) {
@@ -103,7 +103,8 @@ fun EcgChart(buffer: EcgDisplayBuffer, modifier: Modifier = Modifier) {
         for (i in 0 until n) {
             val ahead = (i - pos + n) % n
             if (beats[i] && ahead >= gapAhead && !values[i].isNaN()) {
-                drawCircle(BitBeat.LightBlue, radius = 5.dp.toPx(), center = Offset(i * dx, y(values[i]) - 10.dp.toPx()))
+                val offset = if (values[i] >= 0f) -10.dp.toPx() else 10.dp.toPx()
+                drawCircle(BitBeat.LightBlue, radius = 5.dp.toPx(), center = Offset(i * dx, y(values[i]) + offset))
             }
         }
 

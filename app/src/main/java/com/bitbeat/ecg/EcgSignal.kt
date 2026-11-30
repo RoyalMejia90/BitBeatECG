@@ -95,14 +95,17 @@ class EcgDisplayBuffer(val size: Int = 1250) {
         }
     }
 
-    /** Marks the highest point in the last [lookBack] samples as an R peak. */
+    /**
+     * Marks the biggest deflection in the last [lookBack] samples as the beat.
+     * It can be positive (R) or negative (deep S, for example in RBBB or a PVC).
+     */
     fun markBeat(lookBack: Int) = synchronized(lock) {
         var best = -1
-        var bestValue = -Float.MAX_VALUE
+        var bestValue = -1f
         for (k in 1..lookBack.coerceIn(1, size - 1)) {
             val i = (writePos - k + size) % size
             val v = values[i]
-            if (!v.isNaN() && v > bestValue) { bestValue = v; best = i }
+            if (!v.isNaN() && kotlin.math.abs(v) > bestValue) { bestValue = kotlin.math.abs(v); best = i }
         }
         if (best >= 0) beats[best] = true
     }
@@ -122,4 +125,40 @@ class EcgDisplayBuffer(val size: Int = 1250) {
             beats.copyInto(outBeats)
             writePos
         }
+}
+
+/**
+ * The last few seconds of the filtered signal, used to check the amplitude.
+ * It is only used from the WebSocket thread (inside the ViewModel lock).
+ */
+class RecentSignal(private val size: Int = 500) {
+    private val values = DoubleArray(size)
+    private var pos = 0
+    var count = 0
+        private set
+
+    fun add(v: Double) {
+        values[pos] = v
+        pos = (pos + 1) % size
+        if (count < size) count++
+    }
+
+    fun clear() {
+        pos = 0
+        count = 0
+    }
+
+    /** Peak-to-peak amplitude of the last [n] samples. */
+    fun peakToPeak(n: Int = size): Double {
+        val k = minOf(n, count)
+        if (k == 0) return 0.0
+        var lo = Double.MAX_VALUE
+        var hi = -Double.MAX_VALUE
+        for (j in 1..k) {
+            val v = values[(pos - j + size) % size]
+            if (v < lo) lo = v
+            if (v > hi) hi = v
+        }
+        return hi - lo
+    }
 }

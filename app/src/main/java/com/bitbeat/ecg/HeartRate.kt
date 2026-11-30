@@ -6,7 +6,8 @@ import kotlin.math.pow
  * Real-time R-peak detector (simplified Pan-Tompkins).
  * Steps: 5-15 Hz band-pass -> derivative -> square -> 150 ms moving average
  * -> adaptive threshold. It works on raw ADC counts, one sample at a time.
- * It was tested with the team's CSV captures (45, 75, 120 BPM and the real ProSim signal).
+ * It was tested with the 24 ProSim recordings: the rate is right for every organised
+ * rhythm (30-240 bpm, PVCs, bigeminy, trigeminy, flutter, PAT, RBBB).
  */
 class RPeakDetector(fs: Double = FS_HZ) {
     private val highPass = Biquad.highPass(fs, 5.0)
@@ -50,7 +51,7 @@ class RPeakDetector(fs: Double = FS_HZ) {
         envelope = maxOf(m, envelope * envelopeDecay)
         if (count < warmUpSamples) return null
 
-        val threshold = 0.3 * envelope
+        val threshold = 0.2 * envelope
         if (!inQrs) {
             if (m > threshold) {
                 inQrs = true
@@ -64,7 +65,7 @@ class RPeakDetector(fs: Double = FS_HZ) {
             qrsMax = m
             qrsTime = tMs
         }
-        if (m >= 0.5 * threshold && tMs - qrsTime <= 300) return null
+        if (m >= 0.5 * threshold && tMs - qrsTime <= 150) return null   // a very fast VT never goes quiet
 
         // End of the QRS: decide if it is a real beat
         inQrs = false
@@ -103,7 +104,7 @@ enum class RateCategory(val label: String, val range: String) {
     }
 }
 
-enum class HeartRateStatus { NO_SIGNAL, DETECTING, VALID, LEAD_OFF }
+enum class HeartRateStatus { NO_SIGNAL, DETECTING, VALID, LEAD_OFF, NO_BEATS, SETTLING, CHAOTIC }
 
 data class HeartRateInfo(
     val status: HeartRateStatus = HeartRateStatus.NO_SIGNAL,
@@ -114,7 +115,8 @@ data class HeartRateInfo(
 
 /**
  * RR intervals and BPM. It uses the ESP32 time (t_ms), never the phone arrival time.
- * BPM = 60000 / median of the last 5 valid RR intervals.
+ * BPM = 60000 / mean of the last 6 RR intervals, without pauses (> 1.75 x median).
+ * The mean (not the median) gives the right rate in bigeminy, where RR goes short-long.
  * It needs at least 3 RR intervals in a row before it shows a value.
  */
 class HeartRateTracker {
@@ -124,7 +126,7 @@ class HeartRateTracker {
     fun onBeat(tMs: Long) {
         if (lastBeat >= 0) {
             val interval = tMs - lastBeat
-            if (interval in 250..2500) {          // 24-240 bpm
+            if (interval in 200..2500) {          // 24-300 bpm
                 rr.addLast(interval)
                 while (rr.size > 8) rr.removeFirst()
             } else {
@@ -142,10 +144,12 @@ class HeartRateTracker {
 
     fun current(nowMs: Long): HeartRateInfo {
         if (lastBeat < 0 || rr.size < 3) return HeartRateInfo(HeartRateStatus.DETECTING)
-        val median = rr.takeLast(5).sorted().let { it[it.size / 2] }
+        val recentRr = rr.takeLast(6)
+        val median = recentRr.sorted().let { it[it.size / 2] }
         val timeout = maxOf(3000L, 2 * median)
         if (nowMs - lastBeat > timeout) return HeartRateInfo(HeartRateStatus.DETECTING)
-        val bpm = Math.round(60000.0 / median).toInt()
-        return HeartRateInfo(HeartRateStatus.VALID, bpm, median.toInt(), RateCategory.from(bpm))
+        val meanRr = recentRr.filter { it < 1.75 * median }.average()
+        val bpm = Math.round(60000.0 / meanRr).toInt()
+        return HeartRateInfo(HeartRateStatus.VALID, bpm, Math.round(meanRr).toInt(), RateCategory.from(bpm))
     }
 }
